@@ -1,6 +1,11 @@
 {
-  // Cloudflare publica la carpeta web/ tal cual, sin compilar nada.
-  "name": "diferencias-con-el-chat",
+  "name": "mega-portones-web",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./web" }
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "megaportoneselectricos.uy", "custom_domain": true },
+    { "pattern": "www.megaportoneselectricos.uy", "custom_domain": true }
+  ],
+  "assets": { "directory": "./web", "binding": "ASSETS", "run_worker_first": ["/*.mp4"] }
 }

@@ -8,8 +8,9 @@ Sitio web de MEGA Portones Eléctricos y MEGA Carga Eléctrica (Uruguay).
 
 ## Estado
 
-- Publicada en una dirección provisoria: https://headless-ogwakkvazca-gabitrucidoo-140c.wix-site-host.com
-- Pendiente: conectar el dominio `megaportoneselectricos.uy`, y después volver a publicar con esa dirección.
+- Publicada en Cloudflare (Worker `mega-portones-web`, `wrangler.jsonc` y `src/worker.js`): https://mega-portones-web.megaportones.workers.dev
+- Dominio `megaportoneselectricos.uy` (con y sin www) ya enlazado en Cloudflare. Pendiente: delegarlo en Antel a `maya.ns.cloudflare.com` y `terry.ns.cloudflare.com`.
+- Copia anterior en Wix: https://headless-ogwakkvazca-gabitrucidoo-140c.wix-site-host.com
 - Pendiente: cambiar las reseñas por capturas reales de Google de 5 estrellas.
 
 Para probarla en la computadora, abrir `web/index.html` en el navegador.
