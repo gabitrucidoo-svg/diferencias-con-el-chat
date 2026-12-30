@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wix/
+.astro/
+.env
+.env.*
+*.zip
+*.log
+wix/public/
+wix/src/pagina.html
