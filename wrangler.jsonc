@@ -1,0 +1,6 @@
+{
+  // Cloudflare publica la carpeta web/ tal cual, sin compilar nada.
+  "name": "diferencias-con-el-chat",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./web" }
+}

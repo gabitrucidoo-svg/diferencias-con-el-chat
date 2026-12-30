@@ -8,3 +8,4 @@ dist/
 *.log
 wix/public/
 wix/src/pagina.html
+.wrangler/
