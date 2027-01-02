@@ -2,7 +2,7 @@
 // API de MI VIDA: cuentas, sincronización por registro (gana la última escritura) e IA opcional.
 interface Env { DB: D1Database; ASSETS: Fetcher; CODIGO_REGISTRO?: string; ANTHROPIC_API_KEY?: string; ANTHROPIC_MODEL?: string }
 interface Row { t: string; id: string; u: number; del?: boolean; d?: unknown }
-const TABLES = new Set(['settings', 'dreams', 'goals', 'projects', 'tasks', 'events', 'habits', 'days', 'reviews', 'plans', 'companies', 'cmonths', 'processes', 'stages', 'method', 'txs', 'accounts', 'buys', 'library', 'experiences', 'wheels', 'body', 'wins', 'photos'])
+const TABLES = new Set(['settings', 'dreams', 'goals', 'projects', 'tasks', 'events', 'habits', 'days', 'reviews', 'plans', 'companies', 'cmonths', 'processes', 'stages', 'method', 'txs', 'accounts', 'buys', 'library', 'experiences', 'wheels', 'body', 'wins', 'photos', 'weeks', 'links'])
 const DAY = 864e5, PAGE = 300
 
 class Bad extends Error { constructor(public status: number, m: string) { super(m) } }

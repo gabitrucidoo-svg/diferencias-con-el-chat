@@ -9,7 +9,7 @@ export interface Settings extends Rec {
   maxWork: number; workStart: string; workEnd: string; workDays: number[]; minFree: number
   cats: Cat[]; morning: string[]; night: string[]
   method: { name: string }
-  profitGoalId?: string; habitTarget?: number; delegTarget?: number; onboarded?: boolean; reminders?: boolean
+  link?: LinkCfg; rev?: number; profitGoalId?: string; habitTarget?: number; delegTarget?: number; onboarded?: boolean; reminders?: boolean
 }
 export interface Dream extends Rec {
   name: string; area: string; icon: string; color: string; why?: string; life?: string
@@ -65,12 +65,22 @@ export interface Plan extends Rec { type: PeriodType; key: string; focus?: strin
 export interface Company extends Rec {
   name: string; vision?: string; aims?: string; status: 'activa' | 'proyecto' | 'pausada'; cat?: string
   team?: { id: string; name: string; role?: string }[]; problems?: { id: string; name: string; done?: string }[]
-  chances?: { id: string; name: string }[]; kpis?: { id: string; name: string; value?: number; target?: number; unit?: string }[]
-  pilot?: boolean; target?: number; order: number
+  chances?: { id: string; name: string; done?: string }[]; kpis?: { id: string; name: string; value?: number; target?: number; unit?: string }[]
+  pilot?: boolean; target?: number; weekTarget?: number; order: number
 }
 export interface CompanyMonth extends Rec {
   companyId: string; month: string; revenue?: number; direct?: number; opex?: number; taxes?: number
+  fixed?: number; variable?: number; ads?: number // detalle de opex: fijos, variables y publicidad
   cashIn?: number; cashOut?: number; equity?: number; delegation?: number; hours?: number; autoDays?: number; note?: string
+}
+/** Qué se vincula y a qué empresa. Los identificadores viven en el perfil privado o en la base, nunca en el código. */
+export interface LinkCfg { companyId: string; sheet?: string; sheetName?: string; from?: string; mailName?: string; tabs?: Partial<Record<'months' | 'goals' | 'ads' | 'weeks' | 'due', string>>; off?: boolean }
+export interface DayBill { revenue?: number; orders?: number; registered?: number; collected?: number; sellers?: Record<string, number> }
+/** Facturación de una semana. src: manual gana sobre mail, y mail sobre planilla. */
+export interface Week extends Rec, DayBill { companyId: string; week: string; goal?: number; src: 'manual' | 'mail' | 'planilla'; days?: Record<string, DayBill>; note?: string }
+export interface LinkData extends Rec { // id = main
+  at?: number; goals?: { month: string; revenue?: number; net?: number }[]
+  ads?: { month: string; spend?: number; chats?: number }[]; due?: { name: string; amount?: number; date: string; asked: boolean }[]
 }
 export interface Process extends Rec {
   name: string; companyId?: string; stage?: string; owner?: string; steps?: string
@@ -95,9 +105,9 @@ export interface Photo extends Rec { data: string }
 export interface Tables {
   settings: Settings; dreams: Dream; goals: Goal; projects: Project; tasks: Task; events: Ev; habits: Habit; days: Day
   reviews: Review; plans: Plan; companies: Company; cmonths: CompanyMonth; processes: Process; stages: Stage; method: Method
-  txs: Tx; accounts: Account; buys: Buy; library: Lib; experiences: Exp; wheels: Wheel; body: Body; wins: Win; photos: Photo
+  txs: Tx; accounts: Account; buys: Buy; library: Lib; experiences: Exp; wheels: Wheel; body: Body; wins: Win; photos: Photo; weeks: Week; links: LinkData
 }
 export type T = keyof Tables
-export const TABLES: T[] = ['settings', 'dreams', 'goals', 'projects', 'tasks', 'events', 'habits', 'days', 'reviews', 'plans', 'companies', 'cmonths', 'processes', 'stages', 'method', 'txs', 'accounts', 'buys', 'library', 'experiences', 'wheels', 'body', 'wins', 'photos']
+export const TABLES: T[] = ['settings', 'dreams', 'goals', 'projects', 'tasks', 'events', 'habits', 'days', 'reviews', 'plans', 'companies', 'cmonths', 'processes', 'stages', 'method', 'txs', 'accounts', 'buys', 'library', 'experiences', 'wheels', 'body', 'wins', 'photos', 'weeks', 'links']
 export type DB = { [K in T]: Tables[K][] }
 export const emptyDB = (): DB => Object.fromEntries(TABLES.map(t => [t, []])) as unknown as DB

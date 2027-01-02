@@ -1,5 +1,6 @@
 import { TABLES, type T } from './types'
 import { boot, ui, type Remote, type Row } from './store'
+import { startLink } from './link'
 
 // Tres entornos, un mismo código:
 //  · claude   → página privada en Claude: base de datos, fotos, IA y descargas de la plataforma
@@ -71,6 +72,7 @@ export async function init() {
     void c.use('sample').then(s => { sample = s; env.ai = !!s }).catch(() => {})
     void c.use('downloads').then(d => { downloads = d }).catch(() => {})
     const id = db && user ? await user.id() : null
+    void c.use('mcp').then(m => startLink(m)).catch(() => startLink(null))
     await boot(id ? 'claude-' + id : 'claude', id ? claudeRemote(db, assets, id) : null)
     return
   }

@@ -1,11 +1,11 @@
 import perfilJson from '@perfil'
-import type { Cat, Company, Dream, Goal, Habit, Rec, Settings, Stage, T } from './types'
+import type { Cat, Company, Dream, Goal, Habit, LinkCfg, Rec, Settings, Stage, T } from './types'
 import { today } from './dates'
 
 export const perfil = perfilJson as unknown as {
   name: string; vision: string; phrase: string; method: string
   dreams: (Pick<Dream, 'id' | 'area' | 'name' | 'icon' | 'why' | 'indicators'>)[]; goals: Partial<Goal>[]
-  companies: Partial<Company>[]; cats: Omit<Cat, 'work'>[]; stages: { letter: string; name: string }[]
+  link?: LinkCfg; rev?: number; renamed?: Record<string, string>; gaps?: Record<string, string>; companies: Partial<Company>[]; cats: Omit<Cat, 'work'>[]; stages: { letter: string; name: string }[]
 }
 export const DREAM_COLORS = ['#338ced', '#00a888', '#0aac23', '#9887ef', '#e76624', '#d28e05', '#e24d8b', '#3aa6c9', '#8a8f98']
 export const CATS: Cat[] = [
@@ -17,7 +17,7 @@ export const CATS: Cat[] = [
 ]
 export const baseSettings = (): Settings => ({
   id: 'main', name: perfil.name, vision: perfil.vision, phrase: perfil.phrase, currency: 'UYU', rate: 40, tz: 'America/Montevideo', theme: 'auto',
-  maxWork: 7, workStart: '09:00', workEnd: '17:00', workDays: [0, 1, 2, 3, 4], minFree: 3, cats: CATS, method: { name: perfil.method }, ...(perfil as { targets?: { habitTarget?: number; delegTarget?: number } }).targets, profitGoalId: perfil.goals.find(g => g.source === 'profit')?.id,
+  rev: perfil.rev, maxWork: 7, workStart: '09:00', workEnd: '17:00', workDays: [0, 1, 2, 3, 4], minFree: 3, cats: CATS, method: { name: perfil.method }, ...(perfil as { targets?: { habitTarget?: number; delegTarget?: number } }).targets, profitGoalId: perfil.goals.find(g => g.source === 'profit')?.id,
   morning: ['Tomar agua', 'Visualizar mis sueños (5 minutos)', 'Revisar mis tres prioridades', 'Mirar la agenda del día'],
   night: ['Registrar mis hábitos', 'Escribir el cierre del día', 'Elegir las tres prioridades de mañana', 'Dejar el celular lejos de la cama'],
 })

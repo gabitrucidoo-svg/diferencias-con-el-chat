@@ -2,6 +2,7 @@ import type { DB } from './types'
 import * as C from './calc'
 import { add, fmt, monday, month, today } from './dates'
 import { money, num } from './format'
+import { companyInfo, payments } from './weeks'
 
 // Recomendaciones por reglas: cada una dice en qué datos se apoya. No usan IA.
 export interface Tip { text: string; why: string; go?: string; weight: number; kind: string }
@@ -18,6 +19,7 @@ export function tips(db: DB, t = today()): Tip[] {
     if (i.cur === null && g.start <= t) add1('data', 30 + w, `Cargá una primera medición de «${g.name}».`, `Sin datos no se puede calcular el avance. Se mide con: ${(C.SOURCES[g.source] ?? C.SOURCES.manual).label.toLowerCase()}.`, `objetivo-${g.id}`)
     else if (i.state === 'en camino' && !open.length && g.source === 'tasks') add1('goal', 25, `«${g.name}» no tiene próximas tareas. Agregá una.`, 'Se mide por tareas completadas y no queda ninguna pendiente.', `objetivo-${g.id}`)
   }
+  for (const c of db.companies) { const i = companyInfo(db, c, t); if (i.step) add1('company', i.health === 'bajo' ? 90 : i.health === 'atención' ? 65 : 30, i.step.text, `${c.name}. ${i.step.why}`, 'empresa-' + c.id) }
   const late = db.tasks.filter(x => x.status !== 'completada' && x.due && x.due < t)
   if (late.length) add1('task', 58, `Resolvé o reprogramá ${late.length === 1 ? `«${late[0].name}»` : `${late.length} tareas vencidas`}.`, `La más antigua venció el ${fmt(late.map(x => x.due!).sort()[0])}.`, 'tareas')
   const best = db.tasks.filter(x => x.status !== 'completada' && x.status !== 'delegada' && (x.impact ?? 0) >= 4).sort((a, b) => (b.impact! - (b.effort ?? 3)) - (a.impact! - (a.effort ?? 3)))[0]
@@ -37,11 +39,12 @@ export function tips(db: DB, t = today()): Tip[] {
 }
 
 export interface Answer { text: string; tips: Tip[] }
-export const QUESTIONS = ['¿Qué debería hacer hoy para acercarme a mis sueños?', '¿Cuál de mis objetivos está más atrasado?', '¿Estoy trabajando demasiado?', '¿Qué hábito debería mejorar?', '¿Qué tareas puedo delegar?', '¿Cuánto me falta para alcanzar mi libertad económica?', '¿Cómo puedo avanzar con mi método?', '¿Qué área de mi vida estoy descuidando?', '¿Qué debería priorizar esta semana?']
+export const QUESTIONS = ['¿Cómo van mis empresas?', '¿Qué debería hacer hoy para acercarme a mis sueños?', '¿Cuál de mis objetivos está más atrasado?', '¿Estoy trabajando demasiado?', '¿Qué hábito debería mejorar?', '¿Qué tareas puedo delegar?', '¿Cuánto me falta para alcanzar mi libertad económica?', '¿Cómo puedo avanzar con mi método?', '¿Qué área de mi vida estoy descuidando?', '¿Qué debería priorizar esta semana?']
 /** Responde con reglas locales. Si faltan datos lo dice. */
 export function answer(db: DB, q: string, t = today()): Answer {
   const s = db.settings[0]!, all = tips(db, t), n = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   const of = (k: string[]) => all.filter(x => k.includes(x.kind))
+  if (/como va.*empresa|factur|venta/.test(n)) { const l = db.companies.map(c => ({ c, i: companyInfo(db, c, t) })), k = l.filter(x => x.i.last), no = l.filter(x => !x.i.last).map(x => x.c.name); return { text: [...k.map(x => `${x.c.name}: ${x.i.reason}`), no.length ? `Sin facturación cargada: ${no.join(', ')}.` : ''].filter(Boolean).join('\n'), tips: of(['company']) } }
   if (/trabajando demasiado|trabajo mucho|horas/.test(n)) {
     const w = C.periodStats(db, add(t, -6), t, t)
     if (w.workAvg === null) return { text: 'No tengo registros de horas de la última semana, así que no puedo saberlo. Cargalas en el cierre del día.', tips: of(['work']) }
@@ -89,7 +92,8 @@ export function context(db: DB, journal = false, t = today()): string {
     tareas_abiertas: db.tasks.filter(x => x.status !== 'completada').slice(0, 80).map(x => ({ nombre: x.name, estado: x.status, vence: x.due, fecha: x.date, impacto: x.impact, esfuerzo: x.effort, urgente: x.urgent, importante: x.important, categoria: x.cat && cat(x.cat) })),
     agenda_7_dias: C.occurrences(db, t, add(t, 6)).slice(0, 80).map(o => ({ fecha: o.date, nombre: o.name, minutos: o.start === null ? 'todo el día' : o.end! - o.start, categoria: o.cat && cat(o.cat) })),
     ultimos_30_dias: { horas_trabajo_promedio_dia: r(w.workAvg), horas_estrategicas: r(w.strategic), horas_operativas: r(w.operative), sueno_promedio: r(w.sleep), energia_1_a_5: r(w.energy), disfrute_1_a_5: r(w.enjoy), entrenamientos_en_agenda: w.workouts, minutos_hechos_por_categoria: Object.fromEntries([...w.time].map(([k, v]) => [cat(k), v])) },
-    empresas: db.companies.map(c => { const ms = C.companyMonths(db, c.id), l = ms.filter(m => m.month <= month(t)).at(-1); return { nombre: c.name, estado: c.status, ultimo_mes: l?.month, ganancia_neta: l ? r(C.pnl(l).net) : 'sin datos', delegacion_pct: C.lastOf(ms, 'delegation') ?? 'sin datos', horas_mias_por_semana: C.lastOf(ms, 'hours') ?? 'sin datos', problemas: c.problems?.filter(p => !p.done).map(p => p.name) } }),
+    empresas: db.companies.map(c => { const ms = C.companyMonths(db, c.id), l = ms.filter(m => m.month <= month(t)).at(-1); return { nombre: c.name, estado: c.status, ultimo_mes: l?.month, ganancia_neta: l ? r(C.pnl(l).net) : 'sin datos', delegacion_pct: C.lastOf(ms, 'delegation') ?? 'sin datos', horas_mias_por_semana: C.lastOf(ms, 'hours') ?? 'sin datos', problemas: c.problems?.filter(p => !p.done).map(p => p.name), semanas: companyInfo(db, c, t).all.slice(-10).map(w => ({ lunes: w.week, facturacion: w.revenue, pedidos: w.orders, cobrado: w.collected, meta: w.goal, por_vendedor: w.sellers, sin_cerrar: w.partial || undefined })) } }),
+    publicidad_por_mes: db.links[0]?.ads, metas_por_mes: db.links[0]?.goals, pagos_vencidos_sin_confirmar: payments(db.links[0], t).late,
     rueda_de_la_vida: [...db.wheels].sort((a, b) => a.id < b.id ? 1 : -1).slice(0, 2).map(x => ({ mes: x.id, notas: Object.fromEntries(Object.entries(x.now).map(([k, v]) => [db.dreams.find(d => d.id === k)?.area ?? k, v])) })),
     prioridades_semana: db.plans.find(p => p.type === 'semana' && p.key === monday(t))?.items?.map(i => i.name),
     ...(journal ? { diario_14_dias: db.days.filter(d => d.id > add(t, -14) && d.j).map(d => ({ fecha: d.id, ...d.j })) } : {}),

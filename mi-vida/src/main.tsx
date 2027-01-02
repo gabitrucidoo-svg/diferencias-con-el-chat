@@ -6,11 +6,14 @@ import './style.css'
 import { useDB, useUi } from './lib/store'
 import type { DB } from './lib/types'
 import { env, init } from './lib/platform'
+import { updateProfile } from './lib/update'
 import { occurrences } from './lib/calc'
 import { hhmm, nowMin, today } from './lib/dates'
 import { Btn, cx, go, openEdit, openNew, Overlays, Page, Row, Sheet, toast, useView } from './ui/kit'
 import { Editor } from './ui/editor'
 import { Home } from './screens/Home'
+import { Me } from './screens/Me'
+import { PaymentsList } from './screens/Weeks'
 import { Dreams, DreamView, Goals, GoalView, Visualize } from './screens/Dreams'
 import { Habits, HabitView } from './screens/Habits'
 import { Agenda } from './screens/Agenda'
@@ -21,13 +24,13 @@ import { Companies, CompanyView, MethodView } from './screens/Business'
 import { Experiences, Finance, Health, Library } from './screens/Life'
 import { Assistant, Login, SettingsView, weeklyDue, Welcome } from './screens/System'
 
-const SCREENS: Record<string, () => React.ReactNode> = { inicio: Home, agenda: Agenda, habitos: Habits, suenos: Dreams, mas: MoreView, objetivos: Goals, visualizar: Visualize, dia: DayPlan, diario: Journal, tareas: Tasks, proyectos: Projects, planificacion: Planning, rueda: WheelView, analisis: Analytics, logros: Wins, empresas: Companies, metodo: MethodView, finanzas: Finance, biblioteca: Library, experiencias: Experiences, salud: Health, asistente: Assistant, ajustes: SettingsView, bienvenida: Welcome }
+const SCREENS: Record<string, () => React.ReactNode> = { inicio: Home, vida: Me, pagos: () => <Page title="Pagos" back="mas"><PaymentsList /></Page>, agenda: Agenda, habitos: Habits, suenos: Dreams, mas: MoreView, objetivos: Goals, visualizar: Visualize, dia: DayPlan, diario: Journal, tareas: Tasks, proyectos: Projects, planificacion: Planning, rueda: WheelView, analisis: Analytics, logros: Wins, empresas: Companies, metodo: MethodView, finanzas: Finance, biblioteca: Library, experiencias: Experiences, salud: Health, asistente: Assistant, ajustes: SettingsView, bienvenida: Welcome }
 const DETAIL: Record<string, (id: string) => React.ReactNode> = { sueno: id => <DreamView key={id} id={id} />, objetivo: id => <GoalView key={id} id={id} />, habito: id => <HabitView key={id} id={id} />, empresa: id => <CompanyView key={id} id={id} />, revision: a => <ReviewView key={a} arg={a} /> }
 type Item = [string, string, LucideIcon]
-const MAIN: Item[] = [['inicio', 'Inicio', House], ['agenda', 'Agenda', CalendarDays], ['habitos', 'Hábitos', Repeat], ['suenos', 'Sueños', Star], ['mas', 'Más', LayoutGrid]]
+const MAIN: Item[] = [['inicio', 'Empresas', Building2], ['agenda', 'Agenda', CalendarDays], ['vida', 'Mi vida', House], ['mas', 'Más', LayoutGrid]]
 const groups = (db: DB): [string, Item[]][] => { const me = db.settings[0]!.method.name; return [
-  ['Mi vida personal', [['objetivos', 'Metas SMART', Target], ['finanzas', 'Finanzas personales', Wallet], ['salud', 'Salud y deporte', Dumbbell], ['experiencias', 'Familia y experiencias', Landmark], ['rueda', 'Rueda de la vida', Compass], ['biblioteca', 'Biblioteca', BookOpen], ['diario', 'Diario', NotebookPen]]],
-  ['Mis empresas', [...[...db.companies].sort((a, b) => a.order - b.order).filter(c => c.name !== me).map(c => ['empresa-' + c.id, c.name, Building2] as Item), ['metodo', me, Briefcase], ['proyectos', 'Proyectos', Route], ['empresas', 'Finanzas consolidadas', Landmark]]],
+  ['Mis empresas', [...[...db.companies].sort((a, b) => a.order - b.order).map(c => ['empresa-' + c.id, c.name, Building2] as Item), ['metodo', `Etapas de ${me}`, Briefcase], ['empresas', 'Números por mes', ChartNoAxesCombined], ['pagos', 'Pagos', Wallet], ['proyectos', 'Proyectos', Route]]],
+  ['Mi vida personal', [['suenos', 'Sueños', Star], ['habitos', 'Hábitos', Repeat], ['objetivos', 'Metas SMART', Target], ['finanzas', 'Finanzas personales', Wallet], ['salud', 'Salud y deporte', Dumbbell], ['experiencias', 'Familia y experiencias', Landmark], ['rueda', 'Rueda de la vida', Compass], ['biblioteca', 'Biblioteca', BookOpen], ['diario', 'Diario', NotebookPen]]],
   ['Mi agenda', [['dia', 'Mi día', Sun], ['tareas', 'Tareas', ListChecks], ['planificacion', 'Planificación', Flag]]],
   ['Medición y decisiones', [['analisis', 'Análisis', ChartNoAxesCombined], ['logros', 'Logros', Trophy], ['asistente', 'Asistente', Sparkles], ['ajustes', 'Ajustes', Settings2]]]] }
 
@@ -60,8 +63,8 @@ function App() {
   if (env.needLogin) return <Login />
   if (!u.ready) return <div className="grid min-h-dvh place-items-center p-6 text-center"><div><div className="mx-auto mb-4 size-10 animate-spin rounded-full border-4 border-soft border-t-pri" />{u.sync === 'sin conexión' || u.sync === 'error' ? <><p>Todavía no pude traer tus datos.</p><p className="text-mute">Sigo intentando. Si no aparecen, revisá la conexión y recargá.</p></> : <p className="text-mute">Trayendo tus datos…</p>}</div></div>
   if (!s?.onboarded || route === 'bienvenida') return <><main className="px-4 pt-6"><Welcome /></main><Overlays /></>
-  const k = route.indexOf('-'), det = k > 0 ? DETAIL[route.slice(0, k)] : undefined, Sc = SCREENS[route] ?? Home, cur = det ? ({ sueno: 'suenos', objetivo: 'objetivos', habito: 'habitos', empresa: route, revision: 'planificacion' } as Record<string, string>)[route.slice(0, k)] : route, tab = MAIN.some(m => m[0] === cur) ? cur : 'mas'
-  const quick: [string, LucideIcon, () => void][] = [['Tarea', ListChecks, () => openNew('tasks')], ['Actividad en la agenda', CalendarDays, () => openNew('events')], ['Registrar hábitos', CheckCheck, () => go('habitos')], ['Actualizar objetivo', Target, () => go('objetivos')], ['Idea', Sparkles, () => openNew('library', { type: 'idea' })], ['Movimiento de dinero', Wallet, () => openNew('txs')], ['Cerrar el día', Sun, () => go('dia')]]
+  const k = route.indexOf('-'), det = k > 0 ? DETAIL[route.slice(0, k)] : undefined, Sc = SCREENS[route] ?? Home, cur = det ? ({ sueno: 'suenos', objetivo: 'objetivos', habito: 'habitos', empresa: route, revision: 'planificacion' } as Record<string, string>)[route.slice(0, k)] : route, tab = MAIN.some(m => m[0] === cur) ? cur : cur.startsWith('empresa') || cur === 'pagos' ? 'inicio' : ['suenos', 'habitos'].includes(cur) ? 'vida' : 'mas'
+  const quick: [string, LucideIcon, () => void][] = [['Semana de una empresa', Building2, () => openNew('weeks')], ['Tarea', ListChecks, () => openNew('tasks')], ['Actividad en la agenda', CalendarDays, () => openNew('events')], ['Registrar hábitos', CheckCheck, () => go('habitos')], ['Actualizar objetivo', Target, () => go('objetivos')], ['Idea', Sparkles, () => openNew('library', { type: 'idea' })], ['Movimiento de dinero', Wallet, () => openNew('txs')], ['Cerrar el día', Sun, () => go('dia')]]
   return <div className="lg:grid lg:grid-cols-[232px_1fr]">
     <nav aria-label="Principal" className="noscroll sticky top-0 hidden h-dvh overflow-y-auto border-r bg-card px-3 py-5 lg:block"><div className="mb-4 px-3 text-lg font-semibold tracking-tight">MI VIDA</div><Btn kind="pri" icon={Plus} className="mb-4 w-full" onClick={() => setAdd(true)}>Agregar</Btn>{[['', MAIN.filter(m => m[0] !== 'mas')] as [string, Item[]], ...groups(db)].map(([g, l], i) => <div key={i} className="mb-3">{g && <div className="px-3 py-1 text-[13px] text-mute">{g}</div>}{l.map(([k, n, I]) => <button key={k} type="button" aria-current={cur === k ? 'page' : undefined} onClick={() => go(k)} className={cx('flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-[15px] leading-tight', cur === k ? 'bg-soft font-medium' : 'text-mute hover:bg-soft/60 hover:text-ink')}><I size={18} className={cx('shrink-0', cur === k && 'text-pri')} />{n}</button>)}</div>)}<button type="button" onClick={() => go('mas')} className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-[15px] text-mute hover:bg-soft"><Search size={18} />Buscar</button></nav>
     <main className="mx-auto w-full max-w-6xl px-4 pt-[max(16px,env(safe-area-inset-top))] pb-32 lg:px-8 lg:pt-8 lg:pb-12">
@@ -70,9 +73,10 @@ function App() {
       {route === 'inicio' && weeklyDue() && <button type="button" onClick={() => go('revision-semana-' + today())} className="mb-4 flex min-h-12 w-full items-center gap-3 rounded-xl bg-pri-soft px-4 text-left font-medium text-pri-ink"><Flag size={18} />Es domingo: revisá tu semana y prepará la próxima</button>}
       {det ? det(route.slice(k + 1)) : <Sc key={route} />}</main>
     {route !== 'visualizar' && <><button type="button" aria-label="Agregar" hidden={route === 'asistente'} onClick={() => setAdd(true)} className="[&[hidden]]:hidden fixed right-4 bottom-[calc(80px+env(safe-area-inset-bottom))] z-20 grid size-14 place-items-center rounded-full bg-ink text-bg shadow-xl active:scale-95 lg:hidden"><Plus size={26} /></button>
-      <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">{MAIN.map(([k, n, I]) => <button key={k} type="button" aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)} className={cx('flex min-h-16 flex-col items-center justify-center gap-1 text-[13px]', tab === k ? 'font-medium text-ink' : 'text-mute')}><span className={cx('grid h-7 w-12 place-items-center rounded-full', tab === k && 'bg-pri-soft text-pri-ink')}><I size={21} /></span>{n}</button>)}</nav></>}
+      <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden">{MAIN.map(([k, n, I]) => <button key={k} type="button" aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)} className={cx('flex min-h-16 flex-col items-center justify-center gap-1 text-[13px]', tab === k ? 'font-medium text-ink' : 'text-mute')}><span className={cx('grid h-7 w-12 place-items-center rounded-full', tab === k && 'bg-pri-soft text-pri-ink')}><I size={21} /></span>{n}</button>)}</nav></>}
     {add1 && <Sheet title="Agregar" onClose={() => setAdd(false)}><div className="grid gap-2 sm:grid-cols-2">{quick.map(([n, I, f]) => <button key={n} type="button" onClick={() => { setAdd(false); f() }} className="flex min-h-14 items-center gap-3 rounded-xl bg-soft px-4 text-left hover:bg-line"><I size={20} className="text-pri" />{n}</button>)}</div></Sheet>}
     <Editor /><Overlays /></div>
 }
+updateProfile()
 void init().finally(() => createRoot(document.getElementById('root')!).render(<App />))
 if (import.meta.env.PROD && 'serviceWorker' in navigator && !(window as { claude?: unknown }).claude) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}))
