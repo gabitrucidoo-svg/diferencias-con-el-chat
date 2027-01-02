@@ -1,0 +1,33 @@
+@import "tailwindcss";
+@import "@fontsource-variable/geist";
+@custom-variant dark (&:where([data-t=dark], [data-t=dark] *));
+@theme {
+  --font-sans: "Geist Variable", system-ui, -apple-system, sans-serif;
+  --color-bg: var(--bg); --color-card: var(--card); --color-soft: var(--soft); --color-line: var(--line);
+  --color-ink: var(--ink); --color-mute: var(--mute); --color-pri: var(--pri); --color-pri-soft: var(--pri-soft); --color-pri-ink: var(--pri-ink);
+  --color-warn: var(--warn); --color-bad: var(--bad);
+}
+:root { color-scheme: light; --bg: #fafafa; --card: #fff; --soft: #f1f1f2; --line: #e6e6e8; --ink: #0b0b0c; --mute: #63636b; --pri: #059669; --pri-soft: #d7f2e7; --pri-ink: #04714f; --warn: #9a5b00; --bad: #c42b2c; --h1: #a7e3cb; --h2: #059669 }
+:root[data-t=dark] { color-scheme: dark; --bg: #0a0a0b; --card: #141416; --soft: #1f1f22; --line: #2a2a2e; --ink: #f4f4f5; --mute: #a0a0a9; --pri: #10b981; --pri-soft: #0d3326; --pri-ink: #4fd8a8; --warn: #f0b145; --bad: #f4777a; --h1: #0f5f46; --h2: #10b981 }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 72px }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--font-sans); overflow-x: clip; -webkit-tap-highlight-color: transparent }
+*, ::before, ::after { min-width: 0; border-color: var(--line) }
+button { cursor: pointer } button:disabled { opacity: .45; cursor: default }
+:focus-visible { outline: 2px solid var(--pri); outline-offset: 2px }
+h1, h2, h3 { text-wrap: balance }
+@layer components {
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px }
+.inp { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); padding: 9px 12px; font-size: 16px }
+input[type=date].inp, input[type=time].inp, input[type=month].inp { -webkit-appearance: none; appearance: none; display: block; text-align: left }
+select.inp { appearance: none; padding-right: 32px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23888' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center }
+textarea.inp { min-height: 88px; resize: vertical; field-sizing: content }
+}
+input[type=range] { accent-color: var(--pri); width: 100%; min-height: 36px }
+input[type=checkbox] { accent-color: var(--pri) }
+.noscroll::-webkit-scrollbar { display: none } .noscroll { scrollbar-width: none }
+.safe-b { padding-bottom: env(safe-area-inset-bottom) }
+.in { animation: in .22s ease-out } @keyframes in { from { opacity: 0; transform: translateY(10px) } }
+.bar { transition: width .5s cubic-bezier(.2, .8, .2, 1) } .ring { transition: stroke-dashoffset .6s cubic-bezier(.2, .8, .2, 1) }
+.hero { background: radial-gradient(120% 140% at 85% 0%, #0a5a42 0%, #062a20 42%, #0a0a0b 78%); color: #fff }
+.dragging { opacity: .35 } .drag-over { outline: 2px solid var(--pri); outline-offset: -2px; background: var(--pri-soft) !important }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important } }

@@ -1,0 +1,8 @@
+{
+  // Worker aparte del sitio de MEGA. Antes de publicar: crear la base y poner su database_id (ver README).
+  "name": "mi-vida",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "../dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "mi-vida", "database_id": "COMPLETAR" }]
+}

@@ -6,6 +6,8 @@ Sitio web de MEGA Portones Eléctricos y MEGA Carga Eléctrica (Uruguay).
 - `artefacto/index.html`: la versión de la página publicada como artefacto privado en Claude. Usa las mismas fotos y el video de `web/`.
 - `wix/`: el proyecto que empaqueta `web/` para el hosting de Wix. `wix/preparar.sh` genera `wix/build.zip`; acepta la dirección pública como parámetro.
 
+- `mi-vida/`: app personal MI VIDA, independiente del sitio. Ver `mi-vida/README.md`.
+
 ## Estado
 
 - Publicada en Cloudflare (Worker `mega-portones-web`, `wrangler.jsonc` y `src/worker.js`): https://mega-portones-web.megaportones.workers.dev

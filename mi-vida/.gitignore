@@ -1,0 +1,6 @@
+node_modules/
+dist/
+dist-privado/
+.wrangler/
+.dev.vars
+perfil/perfil.local.json

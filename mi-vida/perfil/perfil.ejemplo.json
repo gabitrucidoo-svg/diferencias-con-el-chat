@@ -1,0 +1,23 @@
+{
+  "name": "",
+  "vision": "Diseñar mi vida con intención: trabajo que me da libertad, tiempo para las personas que quiero y salud para disfrutarlo.",
+  "phrase": "Un paso a la vez, todos los días.",
+  "method": "Mi método",
+  "dreams": [
+    { "id": "s1", "area": "Profesión", "name": "Crecer en mi profesión", "icon": "briefcase", "why": "", "indicators": ["Horas estratégicas"] },
+    { "id": "s2", "area": "Empresas", "name": "Tener negocios que funcionen solos", "icon": "building", "why": "", "indicators": [] },
+    { "id": "s3", "area": "Dinero", "name": "Alcanzar la libertad económica", "icon": "coins", "why": "", "indicators": [] },
+    { "id": "s4", "area": "Método", "name": "Crear un método propio", "icon": "lightbulb", "why": "", "indicators": [] },
+    { "id": "s5", "area": "Salud", "name": "Tener un cuerpo sano y con energía", "icon": "dumbbell", "why": "", "indicators": [] },
+    { "id": "s6", "area": "Tiempo", "name": "Ser dueño de mi tiempo", "icon": "clock", "why": "", "indicators": [] },
+    { "id": "s7", "area": "Familia y vínculos", "name": "Estar presente con las personas que quiero", "icon": "heart", "why": "", "indicators": [] },
+    { "id": "s8", "area": "Disfrute", "name": "Vivir experiencias interesantes", "icon": "compass", "why": "", "indicators": [] },
+    { "id": "s9", "area": "Crecimiento", "name": "Aprender y enseñar", "icon": "book", "why": "", "indicators": [] }
+  ],
+  "goals": [],
+  "companies": [{ "id": "e1", "cat": "emp1", "name": "Mi empresa", "status": "activa", "pilot": true }],
+  "cats": [{ "id": "emp1", "name": "Mi empresa", "color": "#338ced" }, { "id": "metodo", "name": "Mi método", "color": "#9887ef" }],
+  "stages": [
+    { "letter": "1", "name": "Identificar oportunidades" }, { "letter": "2", "name": "Validar" }, { "letter": "3", "name": "Operar" }, { "letter": "4", "name": "Escalar" }
+  ]
+}

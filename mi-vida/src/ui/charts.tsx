@@ -1,0 +1,66 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { compact, num } from '../lib/format'
+import { fmt, short } from '../lib/dates'
+import { cx } from './kit'
+
+export function useWidth<E extends HTMLElement>() { const ref = useRef<E>(null), [w, set] = useState(0); useEffect(() => { const ro = new ResizeObserver(e => set(Math.floor(e[0].contentRect.width))); ro.observe(ref.current!); return () => ro.disconnect() }, []); return [ref, w] as const }
+const nice = (max: number, min: number) => { const s = (max - min || Math.abs(max) || 1) / 4, p = 10 ** Math.floor(Math.log10(s)), k = [1, 2, 2.5, 5, 10].find(k => k * p >= s)! * p; const a = Math.floor(min / k) * k, r: number[] = []; for (let x = a; x < max + k * .999; x += k) r.push(+x.toFixed(6)); if (r.length < 2) r.push(+(a + k).toFixed(6)); return r }
+/** Marco común: título, gráfico y la misma información en tabla. */
+export function Figure({ title, sub, children, head, rows, right }: { title: string; sub?: string; children: ReactNode; head: string[]; rows: (string | number)[][]; right?: ReactNode }) {
+  return <section className="card"><div className="mb-2 flex items-start justify-between gap-3"><div><h3 className="font-semibold tracking-tight">{title}</h3>{sub && <p className="text-[13.5px] text-mute">{sub}</p>}</div>{right}</div>{children}
+    {rows.length > 0 && <details className="mt-2 text-[14px] text-mute"><summary className="inline-flex min-h-9 cursor-pointer items-center">Ver datos</summary><div className="overflow-x-auto"><table className="w-full"><thead><tr>{head.map(h => <th key={h} className="py-1 pr-4 text-left font-medium">{h}</th>)}</tr></thead><tbody>{rows.map((r, i) => <tr key={i} className="border-t">{r.map((c, j) => <td key={j} className="py-1.5 pr-4 tabular-nums">{c}</td>)}</tr>)}</tbody></table></div></details>}</section>
+}
+export interface Serie { name: string; color: string; pts: { x: string; y: number }[] }
+/** Curva suave que nunca pasa por encima ni por debajo de los valores medidos. */
+const smooth = (p: [number, number][]) => {
+  const n = p.length; if (n < 3) return 'M' + p.map(q => q.join()).join('L')
+  const d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1)), m = p.map((_, i) => i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 * d[i - 1] * d[i] / (d[i - 1] + d[i]))
+  return `M${p[0].join()}` + p.slice(1).map((q, i) => { const h = (q[0] - p[i][0]) / 3; return `C${p[i][0] + h},${p[i][1] + m[i] * h} ${q[0] - h},${q[1] - m[i + 1] * h} ${q.join()}` }).join('')
+}
+/** Líneas sobre un eje temporal real: los huecos entre mediciones se ven como huecos en el tiempo. */
+export function Line({ series, target, unit = '', h = 210, zero, targetLabel = true, axis = compact, xf = short, f = (n: number) => num(n) + (unit ? ' ' + unit : '') }: { targetLabel?: boolean; axis?: (n: number) => string; xf?: (d: string) => string; series: Serie[]; target?: number; unit?: string; h?: number; zero?: boolean; f?: (n: number) => string }) {
+  const [ref, w] = useWidth<HTMLDivElement>(), [hov, setH] = useState<number | null>(null)
+  const xs = [...new Set(series.flatMap(s => s.pts.map(p => p.x)))].sort()
+  if (!xs.length) return <div ref={ref} className="grid h-28 place-items-center rounded-xl bg-soft/60 text-[14px] text-mute">Todavía no hay datos en este período</div>
+  const ys = [...series.flatMap(s => s.pts.map(p => p.y)), ...(target !== undefined ? [target] : []), ...(zero ? [0] : [])]
+  const tk = nice(Math.max(...ys), Math.min(...ys)), lo = tk[0], hi = tk.at(-1)!, L = axis === compact ? 54 : 66, R = 14, Tp = 10, B = 24
+  const t = (d: string) => Date.parse(d), a = t(xs[0]), b = t(xs.at(-1)!), X = (d: string) => xs.length === 1 ? (L + w - R) / 2 : L + (t(d) - a) / (b - a) * (w - L - R), Y = (v: number) => Tp + (hi - v) / (hi - lo) * (h - Tp - B)
+  const move = (e: React.PointerEvent) => { const x = e.clientX - e.currentTarget.getBoundingClientRect().left; let m = 0; xs.forEach((d, i) => { if (Math.abs(X(d) - x) < Math.abs(X(xs[m]) - x)) m = i }); setH(m) }
+  const lab = xs.length < 3 ? xs : [xs[0], xs[xs.length >> 1], xs.at(-1)!]
+  return <div ref={ref} className="relative">
+    {series.length > 1 && <div className="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] text-mute">{series.map(s => <span key={s.name} className="inline-flex items-center gap-1.5"><i className="h-0.5 w-4 rounded" style={{ background: s.color }} />{s.name}</span>)}</div>}
+    {w > 0 && <svg width={w} height={h} role="img" aria-label={`Gráfico de ${series.map(s => s.name).join(' y ')}`} tabIndex={0} onKeyDown={e => { if (e.key === 'ArrowRight') setH(Math.min(xs.length - 1, (hov ?? -1) + 1)); if (e.key === 'ArrowLeft') setH(Math.max(0, (hov ?? 1) - 1)) }} onPointerMove={move} onPointerDown={move} onPointerLeave={() => setH(null)} onBlur={() => setH(null)} className="touch-pan-y">
+      {tk.map(y => <g key={y}><line x1={L} x2={w - R} y1={Y(y)} y2={Y(y)} stroke="var(--line)" strokeDasharray="3 5" /><text x={L - 8} y={Y(y) + 4} textAnchor="end" fontSize="12.5" fill="var(--mute)">{axis(y)}</text></g>)}
+      {lab.map((d, i) => <text key={d} x={X(d)} y={h - 5} fontSize="12" fill="var(--mute)" textAnchor={xs.length === 1 ? 'middle' : i === 0 ? 'start' : i === lab.length - 1 ? 'end' : 'middle'}>{xf(d)}</text>)}
+      {series.map(s => <g key={s.name}>{series.length === 1 && s.pts.length > 1 && <path d={`${smooth(s.pts.map(p => [X(p.x), Y(p.y)]))}L${X(s.pts.at(-1)!.x)},${Y(lo)}L${X(s.pts[0].x)},${Y(lo)}Z`} fill={s.color} opacity=".1" />}<path d={smooth(s.pts.map(p => [X(p.x), Y(p.y)]))} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />{s.pts.length > 0 && <circle cx={X(s.pts.at(-1)!.x)} cy={Y(s.pts.at(-1)!.y)} r="4.5" fill={s.color} stroke="var(--card)" strokeWidth="2" />}</g>)}
+      {target !== undefined && <g><line x1={L} x2={w - R} y1={Y(target)} y2={Y(target)} stroke="var(--mute)" strokeWidth="1.5" strokeDasharray="6 4" />{targetLabel && <text x={w - R} y={Y(target) + (Y(target) < 26 ? 15 : -6)} textAnchor="end" fontSize="12" fill="var(--mute)">Meta {f(target)}</text>}</g>}
+      {hov !== null && xs[hov] && <line x1={X(xs[hov])} x2={X(xs[hov])} y1={Tp} y2={h - B} stroke="var(--mute)" />}
+    </svg>}
+    {hov !== null && xs[hov] && <Tip x={X(xs[hov])} w={w}><b>{fmt(xs[hov])}</b>{series.map(s => { const p = s.pts.find(p => p.x === xs[hov]); return p && <div key={s.name}>{series.length > 1 && s.name + ': '}{f(p.y)}</div> })}</Tip>}
+  </div>
+}
+const Tip = ({ x, w, children }: { x: number; w: number; children: ReactNode }) => <div className="pointer-events-none absolute top-1 z-10 rounded-lg bg-ink px-3 py-1.5 text-[13px] leading-snug text-bg shadow-lg" style={x > w / 2 ? { right: w - x + 10 } : { left: x + 10 }}>{children}</div>
+/** Barras horizontales con nombre y valor escritos: el color nunca es la única pista. */
+export const HBars = ({ rows, f = num, max }: { rows: { k: string; name: string; v: number | null; color?: string; sub?: string }[]; f?: (n: number) => string; max?: number }) => { const m = max ?? Math.max(1e-9, ...rows.map(r => r.v ?? 0)); return <div className="space-y-3">{rows.map(r => <div key={r.k}><div className="mb-1 flex justify-between gap-3 text-[14.5px]"><span className="break-words">{r.name}{r.sub && <span className="text-mute"> · {r.sub}</span>}</span><span className="shrink-0 font-medium tabular-nums">{r.v === null ? <span className="font-normal text-mute">sin datos</span> : f(r.v)}</span></div><div className="h-2 rounded-full bg-soft"><div className="bar h-2 rounded-full" style={{ width: `${Math.max(0, Math.min(100, (r.v ?? 0) / m * 100))}%`, background: r.color ?? 'var(--pri)' }} /></div></div>)}</div> }
+/** Columnas apiladas (hasta 2 series) por período. */
+export function Cols({ data, names, colors, f = num, line, h = 180 }: { data: { x: string; v: (number | null)[] }[]; names: string[]; colors: string[]; f?: (n: number) => string; line?: number; h?: number }) {
+  const [ref, w] = useWidth<HTMLDivElement>(), [hov, setH] = useState<number | null>(null)
+  if (!data.some(d => d.v.some(v => v !== null))) return <div ref={ref} className="grid h-28 place-items-center rounded-xl bg-soft/60 text-[14px] text-mute">Todavía no hay datos en este período</div>
+  const tot = data.map(d => d.v.reduce<number>((a, b) => a + (b ?? 0), 0)), tk = nice(Math.max(...tot, line ?? 0), Math.min(0, ...tot)), lo = tk[0], hi = tk.at(-1)!, L = 54, B = 24, Y = (v: number) => 8 + (hi - v) / (hi - lo) * (h - 8 - B), bw = (w - L) / data.length, W = Math.min(24, bw * .65)
+  const step = Math.ceil(data.length / Math.max(1, Math.floor((w - L) / 52)))
+  return <div ref={ref} className="relative">{names.length > 1 && <div className="mb-1 flex gap-4 text-[13.5px] text-mute">{names.map((n, i) => <span key={n} className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm" style={{ background: colors[i] }} />{n}</span>)}</div>}
+    {w > 0 && <svg width={w} height={h} role="img" aria-label={`Columnas: ${names.join(', ')}`} onPointerLeave={() => setH(null)}>
+      {tk.map(y => <g key={y}><line x1={L} x2={w} y1={Y(y)} y2={Y(y)} stroke="var(--line)" /><text x={L - 8} y={Y(y) + 4} textAnchor="end" fontSize="12" fill="var(--mute)">{compact(y)}</text></g>)}
+      {data.map((d, i) => { let base = 0; const cx = L + bw * (i + .5); return <g key={d.x} onPointerEnter={() => setH(i)} onPointerDown={() => setH(i)}><rect x={L + bw * i} y={0} width={bw} height={h} fill="transparent" />{d.v.map((v, j) => { if (!v) return null; const a = Y(Math.max(base, base + v)), b = Y(Math.min(base, base + v)); base += v; const top = !d.v.slice(j + 1).some(Boolean), r = Math.min(4, W / 2, b - a); return <path key={j} d={v > 0 && top ? `M${cx - W / 2},${b}V${a + r}q0,${-r} ${r},${-r}h${W - 2 * r}q${r},0 ${r},${r}V${b}Z` : `M${cx - W / 2},${b}V${a + (top ? 0 : 2)}h${W}V${b}Z`} fill={colors[j]} opacity={hov === null || hov === i ? 1 : .45} /> })}{i % step === 0 && <text x={cx} y={h - 6} textAnchor="middle" fontSize="12" fill="var(--mute)">{d.x}</text>}</g> })}
+      {line !== undefined && <g pointerEvents="none"><line x1={L} x2={w} y1={Y(line)} y2={Y(line)} stroke="var(--mute)" strokeWidth="1.5" strokeDasharray="6 4" /><text x={w} y={Y(line) - 5} textAnchor="end" fontSize="12" fill="var(--mute)">Máximo {f(line)}</text></g>}</svg>}
+    {hov !== null && <Tip x={L + bw * (hov + .5)} w={w}><b>{data[hov].x}</b>{data[hov].v.map((v, i) => <div key={i}>{names.length > 1 && names[i] + ': '}{v === null ? 'sin datos' : f(v)}</div>)}</Tip>}</div>
+}
+/** Rueda de la vida: hasta 3 capas sobre los mismos ejes. */
+export function Radar({ axes, layers }: { axes: { name: string; icon?: ReactNode }[]; layers: { name: string; v: (number | undefined)[]; color: string; dash?: boolean; fill?: boolean }[] }) {
+  const [ref, w0] = useWidth<HTMLDivElement>(), w = Math.min(w0, 480), R = w / 2 - 74, c = w / 2, n = axes.length
+  const P = (i: number, v: number) => { const a = i / n * 2 * Math.PI - Math.PI / 2; return [c + Math.cos(a) * R * v / 10, c + Math.sin(a) * R * v / 10] as const }
+  return <div ref={ref}><div className="mb-2 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[13.5px] text-mute">{layers.map(l => <span key={l.name} className="inline-flex items-center gap-1.5"><svg width="18" height="4"><line x1="0" x2="18" y1="2" y2="2" stroke={l.color} strokeWidth="2.5" strokeDasharray={l.dash ? '4 3' : undefined} /></svg>{l.name}</span>)}</div>
+    {w > 0 && <svg width={w} height={w} className="mx-auto block" role="img" aria-label="Rueda de la vida">{[2, 4, 6, 8, 10].map(k => <circle key={k} cx={c} cy={c} r={R * k / 10} fill="none" stroke="var(--line)" />)}{axes.map((a, i) => { const [x, y] = P(i, 10), [lx, ly] = P(i, 11.2), cs = Math.cos(i / n * 2 * Math.PI - Math.PI / 2), ws = a.name.split(' '), lines = ws.length > 1 ? [ws.slice(0, Math.ceil(ws.length / 2)).join(' '), ws.slice(Math.ceil(ws.length / 2)).join(' ')] : ws; return <g key={a.name}><line x1={c} y1={c} x2={x} y2={y} stroke="var(--line)" /><text x={lx} y={ly + (lines.length > 1 ? -2 : 4)} fontSize="11.5" fill="var(--mute)" textAnchor={Math.abs(cs) < .2 ? 'middle' : cs > 0 ? 'start' : 'end'}>{lines.map((t, j) => <tspan key={j} x={lx} dy={j ? 13 : 0}>{t}</tspan>)}</text></g> })}
+      {layers.map(l => { const pts = l.v.map((v, i) => v === undefined ? null : P(i, v)), all = pts.every(Boolean); return <g key={l.name}>{all && <polygon points={pts.map(p => p!.join()).join(' ')} fill={l.fill ? l.color : 'none'} fillOpacity=".16" stroke={l.color} strokeWidth="2" strokeDasharray={l.dash ? '5 4' : undefined} strokeLinejoin="round" />}{(l.fill || !all) && pts.map((p, i) => p && <circle key={i} cx={p[0]} cy={p[1]} r="4" fill={l.color} stroke="var(--card)" strokeWidth="2"><title>{axes[i].name}: {l.v[i]}</title></circle>)}</g> })}</svg>}</div>
+}
+export const Spark = ({ v, color = 'var(--pri)' }: { v: number[]; color?: string }) => { if (v.length < 2) return null; const a = Math.min(...v), b = Math.max(...v) - a || 1; return <svg viewBox="0 0 80 24" className={cx('h-6 w-20')} aria-hidden><path d={'M' + v.map((y, i) => `${2 + i / (v.length - 1) * 76},${21 - (y - a) / b * 18}`).join('L')} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg> }
