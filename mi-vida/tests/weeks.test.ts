@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { emptyDB, type Company, type DB, type Settings, type Week } from '../src/lib/types'
-import { amount, companyInfo, missingClose, monthIn, payments, readDue, readMail, readMonths, readWeeks, weeksOf } from '../src/lib/weeks'
+import { amount, companyInfo, missingClose, monthIn, monthly, payments, readDue, readMail, readMonths, readWeeks, weeksOf } from '../src/lib/weeks'
 
 // Todos los valores son inventados.
 const S = { id: 'main', currency: 'UYU' } as unknown as Settings, c = { id: 'a', name: 'Empresa A', status: 'activa', order: 0 } as Company
@@ -44,6 +44,7 @@ describe('semanas', () => {
     expect(companyInfo(mk(() => [1000, 10]), c2, T).health).toBe('bien')
   })
   const c2 = { ...c, weekTarget: 1000 }
+  it('gastos del mes: suma todo, y si falta algo no inventa', () => { const m = { id: 'm', companyId: 'a', month: '2027-01', revenue: 1000, direct: 200, opex: 400, taxes: 50 }; expect(monthly(db({ cmonths: [m, { ...m, id: 'n', month: '2027-02', opex: undefined }] }), 'a').map(x => [x.spend, x.net])).toEqual([[650, 350], [null, null]]) })
   it('equilibrio, datos viejos y cierre que falta', () => {
     const m = { id: 'm', companyId: 'a', month: '2027-01', revenue: 1000, direct: 200, opex: 400 }
     const i = companyInfo(db({ cmonths: [m], weeks: [w('2027-01-04', 50)] }), c, T); expect(i.even).toBeCloseTo(400 / .8 * 7 / 30.44); expect(i.health).toBe('viejo')

@@ -117,6 +117,8 @@ export function costs(m: CompanyMonth) {
   const rest = m.opex === undefined ? null : m.opex - (m.fixed ?? 0) - (m.variable ?? 0) - (m.ads ?? 0)
   return { fixed, variable, parts, rest: rest !== null && rest > 1 ? rest : null, taxes: m.taxes ?? null, net: pnl(m).net, netM: pnl(m).netM }
 }
+/** Facturación, gastos totales y ganancia neta por mes. Un gasto que falta deja el total en null. */
+export const monthly = (db: DB, id: string) => companyMonths(db, id).filter(m => m.revenue !== undefined).map(m => ({ month: m.month, revenue: m.revenue!, spend: m.direct !== undefined && m.opex !== undefined ? m.direct + m.opex + (m.taxes ?? 0) : null, net: pnl(m).net, m }))
 export interface Improve { text: string; why: string; task: string }
 /** Posibilidades de mejora: reglas sobre los datos de la empresa, de mayor a menor impacto. No es IA. */
 export function improve(db: DB, c: Company, linked: boolean, t = today()): Improve[] {

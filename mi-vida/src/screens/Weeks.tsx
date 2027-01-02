@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronRight, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { patch, uid, useDB } from '../lib/store'
 import type { Company, CompanyMonth, DB } from '../lib/types'
@@ -7,14 +7,15 @@ import { add, cap, diff, fmt, month, monthName, today } from '../lib/dates'
 import { money, num, pct } from '../lib/format'
 import { perfil } from '../lib/seed'
 import { cfg, syncNow, useLink } from '../lib/link'
-import { companyInfo, costs, improve, missingClose, payments, type CompanyInfo, type Health, type W } from '../lib/weeks'
+import { companyInfo, costs, improve, missingClose, monthly, payments, type CompanyInfo, type Health, type W } from '../lib/weeks'
 import { Bar, Btn, Card, Check, Chip, confirm, cx, Empty, go, openEdit, openNew, Row, Stat } from '../ui/kit'
-import { Cols, Figure, HBars } from '../ui/charts'
+import { Cols, Figure, HBars, Line } from '../ui/charts'
 
 const LABEL: Record<Health, [string, 'good' | 'warn' | 'bad' | undefined]> = { bien: ['Va bien', 'good'], atención: ['Atención', 'warn'], bajo: ['Bajo la meta', 'bad'], 'sin meta': ['Sin meta', undefined], 'sin datos': ['Sin datos', undefined], viejo: ['Desactualizado', 'warn'] }
 const dm = (d: string) => `${+d.slice(8)}/${+d.slice(5, 7)}`
 export const weekName = (w: string) => `Semana del ${dm(w)} al ${dm(add(w, 6))}`
-const Delta = ({ v, than }: { v: C.Num; than: string }) => v === null ? null : <span className={cx('inline-flex items-center gap-0.5 whitespace-nowrap', v <= -3 ? 'text-bad' : v >= 3 ? 'text-pri-ink' : 'text-mute')}>{v < 0 ? <ArrowDown size={15} aria-label="Bajó" /> : <ArrowUp size={15} aria-label="Subió" />}{pct(Math.abs(v))}<span className="ml-1 text-mute">{than}</span></span>
+/** good = −1 cuando bajar es lo bueno (gastos). */
+const Delta = ({ v, than, good = 1 }: { v: C.Num; than?: string; good?: 1 | -1 }) => v === null ? null : <span className={cx('inline-flex items-center gap-0.5 text-[14px] whitespace-nowrap', v * good <= -3 ? 'text-bad' : v * good >= 3 ? 'text-pri-ink' : 'text-mute')}>{v < 0 ? <ArrowDown size={15} aria-label="Bajó" /> : <ArrowUp size={15} aria-label="Subió" />}{pct(Math.abs(v))}{than && <span className="ml-1 text-mute">{than}</span>}</span>
 const cur$ = (db: DB) => { const c = db.settings[0]!.currency; return (n: C.Num | undefined) => money(n, c) }
 const Chart = ({ l, goal, f, h }: { l: W[]; goal: C.Num; f: (n: number) => string; h?: number }) => <Cols data={l.map(w => ({ x: dm(w.week), v: [w.revenue ?? null] }))} names={['Facturación']} colors={['var(--pri)']} f={f} line={goal ?? undefined} lineName="Meta" faint={l.flatMap((w, i) => w.partial ? [i] : [])} h={h} />
 const when = (t?: number) => { if (!t) return 'nunca'; const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días` }
@@ -26,23 +27,35 @@ export function SourceLine() {
   return <div className="text-[14px] text-mute"><div className="flex items-center justify-between gap-3"><span>{l.busy ? `Leyendo ${names}…` : !l.can && l.ready ? 'La lectura automática funciona dentro de Claude. Acá se ve lo último guardado.' : `Datos de ${names}, leídos ${when(at)}`}</span>{l.can && <Btn kind="ghost" icon={RefreshCw} className="-my-2" aria-label="Actualizar facturación" disabled={l.busy} onClick={() => void syncNow()} />}</div>{err.map(e => <p key={e} role="status" className="mt-1 rounded-lg bg-warn/12 px-3 py-2 text-warn">{e}</p>)}</div>
 }
 
+const AMB = '#d9541e', BLU = '#3f9bf5'
+const mName = (m: string) => monthName(m + '-01').split(' ')[0]
+/** Tarjeta del inicio: los tres números de cada empresa y cómo viene la semana. Al tocarla se abre el detalle. */
 export function CompanyCard({ c }: { c: Company }) {
-  const db = useDB(), $ = cur$(db), i = companyInfo(db, c), [lab, tn] = LABEL[i.health], mo = C.companyMonths(db, c.id).filter(m => m.revenue !== undefined).at(-1), open = () => go('empresa-' + c.id)
-  if (!i.all.some(w => w.revenue !== undefined)) return <section className="card"><div className="flex items-start justify-between gap-3"><button type="button" onClick={open} className="text-left text-[18px] font-semibold tracking-tight">{c.name}</button><Chip tone="warn">Sin datos propios</Chip></div><p className="mt-1.5 text-[15px] text-mute">{perfil.gaps?.[c.id] ?? 'Todavía no hay facturación de esta empresa.'}</p>{mo && <div className="mt-3 border-t pt-3"><MonthLines m={mo} /></div>}<div className="mt-3 flex gap-2"><Btn icon={Plus} onClick={() => openNew('weeks', { companyId: c.id })}>Cargar semana</Btn><Btn kind="ghost" onClick={open}>Abrir</Btn></div></section>
-  const l = i.last ?? i.cur!
-  return <section className="card"><div className="flex items-start justify-between gap-3"><button type="button" onClick={open} className="text-left text-[18px] leading-snug font-semibold tracking-tight">{c.name}</button><Chip tone={tn}>{lab}</Chip></div>
-    <div className="lg:grid lg:grid-cols-2 lg:gap-8"><div>
-      <div className="mt-3 text-[14px] text-mute">{weekName(l.week)}{l.partial && ' (en curso)'}</div>
-      <div className="text-[34px] leading-tight font-semibold tracking-tight">{$(l.revenue)}</div>
-      {i.ofGoal !== null && <div className="my-2.5"><Bar value={i.ofGoal} label="Avance de la meta semanal" /></div>}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14.5px]">{i.ofGoal !== null && <span>{pct(i.ofGoal)} <span className="text-mute">de la meta de {$(i.goal)}</span></span>}<Delta v={i.vsPrev} than="contra la anterior" /></div>
-      {i.cur && i.last && <div className="mt-3 flex items-baseline justify-between gap-3 rounded-xl bg-soft px-3.5 py-2.5 text-[15px]"><span className="text-mute">Esta semana{i.cur.upTo && `, hasta el ${dm(i.cur.upTo)}`}</span><b className="font-semibold">{$(i.cur.revenue)}</b></div>}
-      <p className="mt-3 text-[15px]">{i.reason}</p>{i.even !== null && i.last?.revenue !== undefined && i.last.revenue < i.even && <p className="mt-2 rounded-xl bg-bad/10 px-3.5 py-2.5 text-[15px] text-bad">No alcanzó para cubrir los gastos: hacen falta unos {$(i.even)} por semana.</p>}</div>
-    <div className="mt-4"><Chart l={i.all.slice(-8)} goal={i.goal} f={n => $(n)} h={170} />
-      <dl className="mt-3 grid grid-cols-3 gap-3 border-t pt-3">{([['Pedidos', num(i.last?.orders)], ['Por pedido', $(C0(i.last))], ['Cobrado', pct(i.paid)]] as const).map(([k, v]) => <div key={k}><dt className="text-[13.5px] text-mute">{k}</dt><dd className="text-[17px] font-semibold tracking-tight">{v}</dd></div>)}</dl>
-</div></div>{mo && <div className="mt-4 border-t pt-3"><MonthLines m={mo} /></div>}</section>
+  const db = useDB(), $ = cur$(db), i = companyInfo(db, c), ms = monthly(db, c.id), x = ms.at(-1), y = ms.at(-2), off = c.status !== 'activa', w = i.last, [lab, tn] = LABEL[i.health]
+  const N = ({ n, v, was, good }: { n: string; v: C.Num | undefined; was?: C.Num; good: 1 | -1 }) => <div className="flex items-baseline justify-between gap-3 py-1.5"><dt className="text-[15.5px] text-mute">{n}</dt><dd className="flex items-baseline gap-2.5">{v != null && was ? <Delta v={(v / was - 1) * 100} good={good} /> : null}<b className={cx('font-semibold tabular-nums', n === 'Ganancia neta' ? 'text-[20px]' : 'text-[17px]', (v ?? 0) < 0 && 'text-bad')}>{v == null ? <span className="text-[15px] font-normal text-mute">Sin datos</span> : $(v)}</b></dd></div>
+  return <button type="button" onClick={() => go('empresa-' + c.id)} aria-label={`Abrir ${c.name}`} className={cx('card block w-full text-left transition active:scale-[.99] hover:border-mute/40')}>
+    <span className="flex items-start justify-between gap-3"><span className="text-[18px] leading-snug font-semibold tracking-tight">{c.name}</span>{off ? <Chip>{c.status === 'proyecto' ? 'En proyecto' : 'Inactiva'}</Chip> : <Chip tone={tn ?? 'good'}>{tn ? lab : 'Activa'}</Chip>}</span>
+    <dl className="mt-2"><div className="text-[14px] text-mute">{x ? cap(monthName(x.month + '-01')) + (y ? `, comparado con ${mName(y.month)}` : '') : off ? 'Sin movimiento cargado' : perfil.gaps?.[c.id] ?? 'Todavía no hay un mes cargado.'}</div><N n="Facturación" v={x?.revenue} was={y?.revenue} good={1} /><N n="Gastos" v={x?.spend} was={y?.spend} good={-1} /><N n="Ganancia neta" v={x?.net} was={y?.net && y.net > 0 ? y.net : null} good={1} /></dl>
+    {w && <div className="mt-2 border-t pt-3"><div className="mb-2 flex items-baseline justify-between gap-3 text-[14.5px]"><span className="text-mute">Última semana</span><span><b className="font-semibold">{$(w.revenue)}</b>{i.ofGoal !== null && <span className="text-mute"> ({pct(i.ofGoal)} de la meta)</span>}</span></div>{i.ofGoal !== null && <Bar value={i.ofGoal} label="Avance de la meta semanal" />}</div>}
+    <span className="mt-3 flex items-center gap-1 text-[14.5px] text-pri-ink">Ver cómo va <ChevronRight size={16} /></span></button>
 }
-const C0 = (w: W | null): C.Num => w?.orders ? (w.registered ?? w.revenue ?? 0) / w.orders : null
+/** Detalle de una empresa: qué pasó, por qué y qué hacer, con gráficos. */
+export function CompanyBoard({ c }: { c: Company }) {
+  const db = useDB(), $ = cur$(db), i = companyInfo(db, c), ms = monthly(db, c.id).slice(-12), x = ms.at(-1), y = ms.at(-2), k = x && costs(x.m), l = i.all.slice(-12), has = l.some(w => w.revenue !== undefined), pts = (f: (m: (typeof ms)[0]) => C.Num) => ms.flatMap(m => { const v = f(m); return v === null ? [] : [{ x: m.month + '-01', y: v }] })
+  const B = ({ n, v, was, good, sub }: { n: string; v: C.Num | undefined; was?: C.Num; good: 1 | -1; sub?: string }) => <div className="card"><div className="text-[14px] text-mute">{n}</div><div className={cx('mt-0.5 text-[24px] leading-tight font-semibold tracking-tight', (v ?? 0) < 0 && 'text-bad')}>{$(v)}</div><div className="mt-1 text-[14px] text-mute">{v != null && was ? <Delta v={(v / was - 1) * 100} good={good} than={`contra ${mName(y!.month)}`} /> : sub}</div></div>
+  const where = k ? [...k.parts.map(([n, v]) => ({ k: n, name: n === 'Otros' ? 'Otros variables' : n, v })), ...(k.fixed !== null ? [{ k: 'f', name: 'Gastos fijos', v: k.fixed }] : []), ...(k.rest !== null ? [{ k: 'r', name: 'Sin separar', v: k.rest }] : []), ...(k.taxes ? [{ k: 't', name: 'Impuestos', v: k.taxes }] : [])].sort((a, b) => b.v - a.v) : []
+  const od = l.filter(w => !w.partial && w.orders !== undefined), L3 = [['Facturación', BLU, (m: (typeof ms)[0]) => m.revenue], ['Gastos', AMB, (m: (typeof ms)[0]) => m.spend], ['Ganancia neta', 'var(--pri)', (m: (typeof ms)[0]) => m.net]] as const
+  if (!x && !has) return <div className="grid items-start gap-4 lg:grid-cols-2"><Empty text={`${perfil.gaps?.[c.id] ?? (c.status === 'activa' ? 'Todavía no hay números de esta empresa.' : 'Está inactiva y sin números cargados.')} Con un mes o una semana cargada aparecen los gráficos.`} action={<div className="flex flex-wrap gap-2"><Btn kind="pri" onClick={() => openNew('cmonths', { companyId: c.id })}>Cargar mes</Btn><Btn onClick={() => openNew('weeks', { companyId: c.id })}>Cargar semana</Btn></div>} /><Ideas c={c} /></div>
+  return <>
+    {x && <section><h2 className="mb-2 text-[15px] text-mute">{cap(monthName(x.month + '-01'))}</h2><div className="grid gap-3 sm:grid-cols-3"><B n="Facturación" v={x.revenue} was={y?.revenue} good={1} /><B n="Gastos" v={x.spend} was={y?.spend} good={-1} sub={x.spend === null ? 'Faltan cargar' : ''} /><B n="Ganancia neta" v={x.net} was={y?.net && y.net > 0 ? y.net : null} good={1} sub={k?.netM != null ? `Te queda el ${pct(k.netM)} de lo que entra` : 'Faltan gastos'} /></div></section>}
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      {has && <Figure title="Facturación por semana" sub={i.reason} head={['Semana', 'Facturación']} rows={l.filter(w => w.revenue !== undefined).map(w => [weekName(w.week), $(w.revenue)])}><Chart l={l} goal={i.goal} f={n => $(n)} h={210} />{l.some(w => w.partial && w.revenue !== undefined) && <p className="text-[13.5px] text-mute">La columna clara es una semana sin cerrar{i.cur?.upTo ? `, con datos hasta el ${dm(i.cur.upTo)}` : ''}.</p>}{i.even !== null && i.last?.revenue !== undefined && i.last.revenue < i.even && <p className="mt-2 rounded-xl bg-bad/10 px-3.5 py-2.5 text-[15px] text-bad">La última semana no alcanzó para cubrir los gastos: hacen falta unos {$(i.even)} por semana.</p>}</Figure>}
+      {ms.length > 0 && <Figure title="Evolución por mes" head={['Mes', 'Facturación', 'Gastos', 'Ganancia neta']} rows={ms.map(m => [cap(monthName(m.month + '-01')), $(m.revenue), $(m.spend), $(m.net)])}><Line zero h={240} xf={d => cap(monthName(d)).slice(0, 3)} f={n => $(n)} series={L3.map(([name, color, f]) => ({ name, color, pts: pts(f) }))} /></Figure>}
+      {where.length > 0 && x && <Card title="En qué se van los gastos"><p className="-mt-2 mb-3 text-[14px] text-mute">{cap(monthName(x.month + '-01'))}, de mayor a menor</p><HBars f={n => $(n)} rows={where.map(w => ({ ...w, color: AMB, sub: x.spend ? pct(w.v / x.spend * 100) : undefined }))} /></Card>}
+      {od.length > 1 && <Figure title="Pedidos por semana" sub={i.orders !== null ? `Promedio de las últimas semanas: ${num(i.orders)}. Promedio por pedido: ${$(i.ticket)}.` : undefined} head={['Semana', 'Pedidos']} rows={od.map(w => [weekName(w.week), num(w.orders)])}><Cols data={od.map(w => ({ x: dm(w.week), v: [w.orders!] }))} names={['Pedidos']} colors={[BLU]} f={n => num(n)} h={180} /></Figure>}
+      <Improvements c={c} /><Ideas c={c} />
+    </div></>
+}
 
 /** Ingresos, gastos fijos, gastos variables y ganancia neta de un mes. */
 export function MonthLines({ m }: { m: CompanyMonth }) {
@@ -74,7 +87,7 @@ export const openSheet = () => { const s = cfg()?.sheet; if (s) window.open(`htt
 
 export function PaymentsList() {
   const db = useDB(), $ = cur$(db), t = today(), p = payments(db.links[0]), has = !!db.links[0]?.due?.length
-  const G = ({ n, l, sum }: { n: string; l: typeof p.late; sum: number }) => l.length ? <Card title={n} action={<b className="font-semibold">{$(sum)}</b>}><div className="divide-y">{l.map((x, i) => <Row key={i} title={x.name} sub={`${fmt(x.date)}, ${x.date < t ? `hace ${diff(x.date, t)} días` : x.date === t ? 'hoy' : `en ${diff(t, x.date)} días`}`} right={<span className="tabular-nums">{x.amount === undefined ? 'Sin monto' : $(x.amount)}</span>} />)}</div></Card> : null
+  const G = ({ n, l, sum }: { n: string; l: typeof p.late; sum: number }) => l.length ? <Card title={n} action={<b className="font-semibold">{$(sum)}</b>}><div className="divide-y">{l.map((x, i) => <Row key={i} title={x.name} sub={`${fmt(x.date)}, ${x.date < t ? `hace ${diff(x.date, t)} ${diff(x.date, t) === 1 ? 'día' : 'días'}` : x.date === t ? 'hoy' : `en ${diff(t, x.date)} días`}`} right={<span className="tabular-nums">{x.amount === undefined ? 'Sin monto' : $(x.amount)}</span>} />)}</div></Card> : null
   if (!has) return <Empty text="Todavía no se leyeron los vencimientos de la planilla." action={<Btn onClick={() => go('ajustes')}>Ver vinculación</Btn>} />
   return <div className="space-y-4"><G n="Figuran vencidos" l={p.late} sum={p.lateSum} /><G n="Próximos 7 días" l={p.soon} sum={p.soonSum} />{!p.late.length && !p.soon.length && <Empty text="No hay pagos vencidos ni para los próximos 7 días." />}<p className="text-[14.5px] text-mute">Los pagos se marcan en la planilla. La app solo los lee, y cada uno muestra su próxima fecha.</p>{cfg()?.sheet && <Btn onClick={openSheet}>Abrir planilla</Btn>}</div>
 }
